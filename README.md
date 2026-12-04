@@ -15,6 +15,14 @@ Dataset is JSONL: `{"prompt": "...", "reference": "..."}`.
 
 Metrics: `exact_match`, `contains`, `token_f1`. Output: a Markdown comparison table (accuracy, p50/p95 latency, biggest disagreements).
 
+## CI regression gate
+Save a baseline once, then fail builds that score worse:
+```bash
+python -m evalh.cli data.jsonl --model my-model --json > baseline.json
+python -m evalh.cli data.jsonl --model my-model --baseline baseline.json --max-drop 0.02
+```
+Exit code is 1 and a `REGRESSION:` line is printed to stderr if any metric drops more than `--max-drop`.
+
 ## Tests
 ```bash
 python -m unittest discover -s tests
@@ -23,4 +31,3 @@ python -m unittest discover -s tests
 ## Roadmap
 - LLM-as-judge metric with rubric prompts
 - Cost tracking per model
-- Regression gate for CI (fail if score drops more than a threshold)
