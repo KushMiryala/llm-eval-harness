@@ -2,7 +2,7 @@ import argparse
 import json
 import sys
 
-from . import providers
+from . import gate, providers
 from .runner import compare, run
 
 
@@ -19,6 +19,8 @@ def main(argv=None):
     ap.add_argument("--base-url", default="https://api.openai.com/v1")
     ap.add_argument("--metrics", default="exact_match,token_f1")
     ap.add_argument("--json", action="store_true", help="print JSON summaries instead of a table")
+    ap.add_argument("--baseline", help="summary JSON from a previous --json run; exit 1 if scores regress")
+    ap.add_argument("--max-drop", type=float, default=0.02, help="allowed score drop vs baseline")
     args = ap.parse_args(argv)
 
     data = load_jsonl(args.dataset)
@@ -27,6 +29,12 @@ def main(argv=None):
         prov = providers.echo if m == "echo" else providers.openai_compatible(m, args.base_url)
         reports.append(run(m, prov, data, tuple(args.metrics.split(","))))
     print(json.dumps([r.summary() for r in reports], indent=2) if args.json else compare(reports))
+    if args.baseline:
+        base = gate.load_summary(args.baseline)
+        fails = gate.check(base, reports[0].summary(), tuple(args.metrics.split(",")), args.max_drop)
+        for f in fails:
+            print("REGRESSION:", f, file=sys.stderr)
+        return 1 if fails else 0
     return 0
 
 
