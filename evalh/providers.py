@@ -1,6 +1,9 @@
 """Model providers. A provider is any callable str -> str.
 
-Real providers use only the standard library so the harness has no dependencies.
+Real providers use only the standard library so the harness has no
+dependencies. A provider that talks to an API reporting token usage sets
+``last_usage = {"input": int, "output": int}`` on itself after each call; the
+runner uses it for cost tracking and falls back to an estimate otherwise.
 """
 import json
 import os
@@ -26,5 +29,12 @@ def openai_compatible(model: str, base_url: str = "https://api.openai.com/v1", a
             headers={"Content-Type": "application/json", "Authorization": "Bearer " + os.environ[api_key_env]},
         )
         with urllib.request.urlopen(req, timeout=60) as resp:
-            return json.load(resp)["choices"][0]["message"]["content"]
+            payload = json.load(resp)
+        usage = payload.get("usage") or {}
+        provider.last_usage = {
+            "input": usage.get("prompt_tokens"),
+            "output": usage.get("completion_tokens"),
+        }
+        return payload["choices"][0]["message"]["content"]
+    provider.last_usage = None
     return provider

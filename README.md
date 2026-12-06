@@ -13,7 +13,10 @@ python -m evalh.cli examples/qa.jsonl --model echo --json   # offline smoke test
 ```
 Dataset is JSONL: `{"prompt": "...", "reference": "..."}`.
 
-Metrics: `exact_match`, `contains`, `token_f1`. Output: a Markdown comparison table (accuracy, p50/p95 latency, biggest disagreements).
+Metrics: `exact_match`, `contains`, `token_f1`. Output: a Markdown comparison table (accuracy, p50/p95 latency, token totals, cost, biggest disagreements).
+
+## Cost tracking
+Every run reports `total_tokens` and `total_cost_usd` per model, so a comparison answers "better, and at what price?" APIs that report usage (OpenAI-compatible endpoints) get exact token counts; others get a 4-chars-per-token estimate. Prices live in `evalh/cost.py` (USD per 1M tokens) and cover dated variants like `gpt-4o-2024-08-06`; an unpriced model reports tokens with cost left blank.
 
 ## CI regression gate
 Save a baseline once, then fail builds that score worse:
@@ -30,4 +33,3 @@ python -m unittest discover -s tests
 
 ## Roadmap
 - LLM-as-judge metric with rubric prompts
-- Cost tracking per model
