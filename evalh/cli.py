@@ -2,7 +2,7 @@ import argparse
 import json
 import sys
 
-from . import gate, providers
+from . import gate, judge, providers
 from .runner import compare, run
 
 
@@ -18,6 +18,7 @@ def main(argv=None):
                     help="model name for an OpenAI-compatible API, or 'echo'. Repeat to compare.")
     ap.add_argument("--base-url", default="https://api.openai.com/v1")
     ap.add_argument("--metrics", default="exact_match,token_f1")
+    ap.add_argument("--judge-model", help="grade each answer with this model's rubric judgment (adds an llm_judge metric)")
     ap.add_argument("--json", action="store_true", help="print JSON summaries instead of a table")
     ap.add_argument("--baseline", help="summary JSON from a previous --json run; exit 1 if scores regress")
     ap.add_argument("--max-drop", type=float, default=0.02, help="allowed score drop vs baseline")
@@ -27,7 +28,8 @@ def main(argv=None):
     reports = []
     for m in args.model:
         prov = providers.echo if m == "echo" else providers.openai_compatible(m, args.base_url)
-        reports.append(run(m, prov, data, tuple(args.metrics.split(","))))
+        extra = {"llm_judge": judge.make_judge(providers.openai_compatible(args.judge_model, args.base_url))} if args.judge_model else None
+        reports.append(run(m, prov, data, tuple(args.metrics.split(",")), extra))
     print(json.dumps([r.summary() for r in reports], indent=2) if args.json else compare(reports))
     if args.baseline:
         base = gate.load_summary(args.baseline)

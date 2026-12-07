@@ -38,8 +38,12 @@ class Report:
         return out
 
 
-def run(name, provider, dataset, metrics=("exact_match", "token_f1")) -> Report:
-    """dataset: iterable of {"prompt": str, "reference": str}."""
+def run(name, provider, dataset, metrics=("exact_match", "token_f1"), extra_metrics=None) -> Report:
+    """dataset: iterable of {"prompt": str, "reference": str}.
+
+    metrics are names from METRICS; extra_metrics maps names to (pred, ref)
+    callables, e.g. an LLM-as-judge from evalh.judge.make_judge.
+    """
     report = Report(name)
     for row in dataset:
         t0 = time.perf_counter()
@@ -48,7 +52,8 @@ def run(name, provider, dataset, metrics=("exact_match", "token_f1")) -> Report:
         usage = getattr(provider, "last_usage", None) or {}
         in_tok = usage.get("input") or estimate_tokens(row["prompt"])
         out_tok = usage.get("output") or estimate_tokens(pred)
-        scores = {m: METRICS[m](pred, row["reference"]) for m in metrics}
+        fns = {**{m: METRICS[m] for m in metrics}, **(extra_metrics or {})}
+        scores = {m: f(pred, row["reference"]) for m, f in fns.items()}
         report.results.append(Result(
             row["prompt"], row["reference"], pred, scores, dt,
             in_tok, out_tok, cost_usd(name, in_tok, out_tok),
